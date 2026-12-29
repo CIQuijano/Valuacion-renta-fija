@@ -92,6 +92,44 @@ En los cuatro casos la diferencia es menor que dos errores estándar. Con 100,00
 
 El primero imprime estos resultados. El segundo los verifica y termina con "Todas las pruebas pasaron."
 
+## Versión en C++
+
+La función `precio` está escrita también en C++. Sirve para comprobar el cálculo con una segunda
+implementación, independiente de la de Python.
+
+| Archivo | Qué contiene |
+| --- | --- |
+| `bonos.hpp` | La declaración de `precio` |
+| `bonos.cpp` | La definición de `precio`: la suma de los pagos descontados |
+| `main.cpp` | El programa: lee un bono por línea y escribe su precio con 17 cifras |
+| `validar_cpp.py` | La comparación de C++ con Python |
+
+### Validación contra Python
+
+`validar_cpp.py` genera 2,000 bonos al azar: rendimiento entre 0 y 20 %, cupón entre 0 y 15 %,
+plazo de 1 a 30 años y 1, 2, 4 o 12 pagos al año. Calcula cada precio con las dos versiones y
+exige que ninguna diferencia supere 1e-9.
+
+| Resultado | Valor |
+| --- | --- |
+| Bonos comparados | 2,000 |
+| Precios idénticos en todas sus cifras | 886 |
+| Diferencia máxima | 2.27e-13, en un precio de 432.76 |
+
+La diferencia máxima equivale a 4 veces la separación entre dos números de doble precisión
+consecutivos de ese tamaño: es error de redondeo. Con un error puesto a propósito (omitir el
+último cupón), la diferencia sube a 13.7 y la validación falla.
+
+### Cómo compilar y validar
+
+Hace falta el compilador g++. En Windows se instala con MSYS2.
+
+    g++ -std=c++17 -O2 -Wall -Wextra -o precio.exe main.cpp bonos.cpp
+    python validar_cpp.py
+
+La primera orden compila el programa. La segunda imprime los resultados de la tabla y termina
+con "C++ y Python coinciden."
+
 ## Referencia
 
 - Hull, J. *Options, Futures, and Other Derivatives*, capítulo 4, "Interest Rates".
