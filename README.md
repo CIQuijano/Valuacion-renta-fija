@@ -1,9 +1,51 @@
 # Valuación de renta fija
 
-Módulo en Python que valúa un bono de cupón fijo y mide cuánto cambia su precio
-cuando se mueve la tasa de interés.
+Proyecto en Python y C++ sobre valuación de instrumentos de renta fija. Tiene cuatro partes
+que se apoyan una en otra: el precio de un bono, un modelo de tasas de interés, el mismo
+precio en C++ y la optimización de un portafolio de bonos.
 
-## Qué calcula
+El criterio es el mismo en las cuatro: un resultado se acepta cuando coincide con un segundo
+cálculo independiente.
+
+## Resumen
+
+| Parte | Qué hace | Contra qué se validó | Resultado |
+| --- | --- | --- | --- |
+| [1. Valuación de un bono](#1-valuación-de-un-bono) | Precio, rendimiento, duración y convexidad | Derivadas por diferencias finitas | Error de 0.15 % al aproximar un cambio de 100 puntos base |
+| [2. Modelo de Vasicek](#2-modelo-de-vasicek) | Precio de un bono cuando la tasa es aleatoria | Fórmula cerrada contra Monte Carlo | Diferencia de 0.04 % con 100,000 trayectorias |
+| [3. Precio en C++](#3-precio-en-c) | La función `precio`, escrita en C++ | La versión de Python, en 2,000 bonos | Diferencia máxima de 2.27e-13 |
+| [4. Portafolio de bonos](#4-portafolio-de-bonos) | Pesos de menor riesgo para un rendimiento objetivo | Fórmula cerrada contra optimizador numérico | Diferencia máxima de 4.9e-07 en los pesos |
+
+`bonos.py` es la base. Las otras partes toman algo de él:
+
+- `vasicek.py` usa sus pagos (`flujos`) para valuar un bono con cupones.
+- `bonos.cpp` repite su función `precio` en otro lenguaje.
+- `portafolio.py` usa su duración modificada para medir el riesgo de cada bono.
+
+## Cómo ejecutarlo
+
+```
+pip install -r requirements.txt
+
+python ejemplo.py               # parte 1: resultados
+python pruebas.py               # parte 1: pruebas
+python ejemplo_vasicek.py       # parte 2: resultados
+python pruebas_vasicek.py       # parte 2: pruebas
+python ejemplo_portafolio.py    # parte 4: resultados
+python pruebas_portafolio.py    # parte 4: pruebas
+```
+
+La parte 3 necesita el compilador g++. En Windows se instala con MSYS2.
+
+```
+g++ -std=c++17 -O2 -Wall -Wextra -o precio.exe main.cpp bonos.cpp
+python validar_cpp.py
+```
+
+## 1. Valuación de un bono
+
+`bonos.py` valúa un bono de cupón fijo y mide cuánto cambia su precio cuando se mueve la
+tasa de interés.
 
 | Función | Resultado |
 | --- | --- |
@@ -14,9 +56,7 @@ cuando se mueve la tasa de interés.
 | `convexidad` | Término de segundo orden del cambio de precio |
 | `precio_con_curva` | Precio cuando cada plazo tiene su propia tasa (curva cero) |
 
-## Ejemplo
-
-Bono con nominal 100, cupón de 8 % anual pagado cada semestre y plazo de 10 años:
+Ejemplo: bono con nominal 100, cupón de 8 % anual pagado cada semestre y plazo de 10 años.
 
 ```python
 import bonos
@@ -27,20 +67,7 @@ bonos.duracion_modificada(0.09, 100, 0.08, 10)  # 6.6550
 bonos.convexidad(0.09, 100, 0.08, 10)           # 58.3185
 ```
 
-## Cómo ejecutarlo
-
-```
-pip install -r requirements.txt
-python ejemplo.py
-python pruebas.py
-```
-
-`ejemplo.py` imprime los resultados del bono del ejemplo y `pruebas.py` verifica
-las funciones.
-
-## Cómo se validó
-
-`pruebas.py` comprueba que:
+**Validación.** `pruebas.py` comprueba que:
 
 1. Un bono cuyo rendimiento es igual a su tasa cupón vale su nominal.
 2. `rendimiento` recupera la tasa con la que `precio` calculó el precio.
@@ -49,19 +76,15 @@ las funciones.
    derivada del precio, calculadas por diferencias finitas.
 5. Con una curva plana, `precio_con_curva` da lo mismo que `precio`.
 
-Además, si el rendimiento sube de 9 % a 10 %, el precio baja 5.9582. La
-aproximación con duración y convexidad da 5.9496: un error de 0.15 %.
+Además, si el rendimiento sube de 9 % a 10 %, el precio baja 5.9582. La aproximación con
+duración y convexidad da 5.9496: un error de 0.15 %.
 
-## Supuesto
+## 2. Modelo de Vasicek
 
-El bono se valúa en una fecha de pago de cupón, así que no se calculan intereses
-devengados.
-
-
-## Modelo de Vasicek
-
-`vasicek.py` valúa bonos con el modelo de Vasicek, en el que la tasa de interés es aleatoria:
-dr = a (b − r) dt + σ dW. La tasa tiende al nivel b con velocidad a y volatilidad σ.
+En la parte 1 la tasa de interés es un dato. Aquí es aleatoria: sigue el modelo de Vasicek,
+dr = a (b − r) dt + σ dW, en el que la tasa tiende al nivel b con velocidad a y volatilidad σ.
+`vasicek.py` valúa un bono con ese modelo de dos maneras: con una fórmula cerrada y por
+simulación.
 
 | Función | Qué calcula |
 | --- | --- |
@@ -72,9 +95,8 @@ dr = a (b − r) dt + σ dW. La tasa tiende al nivel b con velocidad a y volatil
 | `tasa_cero` | La curva de tasas cero que implica el modelo |
 | `precio_bono` | Precio de un bono con cupones, descontando cada pago con el modelo |
 
-### Fórmula cerrada contra Monte Carlo
-
-Con r0 = 0.07, a = 0.3, b = 0.10, σ = 0.02 y T = 10 años, la fórmula cerrada da P(0,T) = 0.409369.
+**Validación.** Con r0 = 0.07, a = 0.3, b = 0.10, σ = 0.02 y T = 10 años, la fórmula cerrada
+da P(0,T) = 0.409369. Monte Carlo debe reproducir ese valor dentro de su error estándar:
 
 | Trayectorias | Monte Carlo | Error estándar | Diferencia con la fórmula |
 | --- | --- | --- | --- |
@@ -83,61 +105,37 @@ Con r0 = 0.07, a = 0.3, b = 0.10, σ = 0.02 y T = 10 años, la fórmula cerrada 
 | 100,000 | 0.409541 | 0.000200 | 0.000173 |
 | 400,000 | 0.409351 | 0.000100 | −0.000018 |
 
-En los cuatro casos la diferencia es menor que dos errores estándar. Con 100,000 trayectorias equivale a 0.04 % del precio.
+En los cuatro casos la diferencia es menor que dos errores estándar. Con 100,000
+trayectorias equivale a 0.04 % del precio.
 
-### Para reproducirlo
+## 3. Precio en C++
 
-    python ejemplo_vasicek.py
-    python pruebas_vasicek.py
+La función `precio` de la parte 1, escrita otra vez en C++. Dos implementaciones
+independientes de la misma fórmula deben dar el mismo número; si no coinciden, al menos una
+tiene un error.
 
-El primero imprime estos resultados. El segundo los verifica y termina con "Todas las pruebas pasaron."
+- `bonos.hpp` y `bonos.cpp`: la declaración y la definición de `precio`.
+- `main.cpp`: el programa. Lee un bono por línea y escribe su precio con 17 cifras.
+- `validar_cpp.py`: la comparación de C++ con Python.
 
-## Versión en C++
+**Validación.** `validar_cpp.py` genera 2,000 bonos al azar: rendimiento entre 0 y 20 %,
+cupón entre 0 y 15 %, plazo de 1 a 30 años y 1, 2, 4 o 12 pagos al año. Calcula cada precio
+con las dos versiones y exige que ninguna diferencia supere 1e-9.
 
-La función `precio` está escrita también en C++. Sirve para comprobar el cálculo con una segunda
-implementación, independiente de la de Python.
+De los 2,000 precios, 886 son idénticos en todas sus cifras. La diferencia máxima es
+2.27e-13, en un precio de 432.76. Equivale a 4 veces la separación entre dos números de doble
+precisión consecutivos de ese tamaño: es error de redondeo. Con un error puesto a propósito
+(omitir el último cupón), la diferencia sube a 13.7 y la validación falla.
 
-| Archivo | Qué contiene |
-| --- | --- |
-| `bonos.hpp` | La declaración de `precio` |
-| `bonos.cpp` | La definición de `precio`: la suma de los pagos descontados |
-| `main.cpp` | El programa: lee un bono por línea y escribe su precio con 17 cifras |
-| `validar_cpp.py` | La comparación de C++ con Python |
+## 4. Portafolio de bonos
 
-### Validación contra Python
+Con varios bonos aparece una pregunta nueva: cuánto invertir en cada uno. `portafolio.py`
+elige los pesos que dan la menor volatilidad para un rendimiento esperado dado. Es la
+optimización media-varianza de Markowitz.
 
-`validar_cpp.py` genera 2,000 bonos al azar: rendimiento entre 0 y 20 %, cupón entre 0 y 15 %,
-plazo de 1 a 30 años y 1, 2, 4 o 12 pagos al año. Calcula cada precio con las dos versiones y
-exige que ninguna diferencia supere 1e-9.
-
-| Resultado | Valor |
-| --- | --- |
-| Bonos comparados | 2,000 |
-| Precios idénticos en todas sus cifras | 886 |
-| Diferencia máxima | 2.27e-13, en un precio de 432.76 |
-
-La diferencia máxima equivale a 4 veces la separación entre dos números de doble precisión
-consecutivos de ese tamaño: es error de redondeo. Con un error puesto a propósito (omitir el
-último cupón), la diferencia sube a 13.7 y la validación falla.
-
-### Cómo compilar y validar
-
-Hace falta el compilador g++. En Windows se instala con MSYS2.
-
-    g++ -std=c++17 -O2 -Wall -Wextra -o precio.exe main.cpp bonos.cpp
-    python validar_cpp.py
-
-La primera orden compila el programa. La segunda imprime los resultados de la tabla y termina
-con "C++ y Python coinciden."
-
-## Optimización de un portafolio de bonos
-
-`portafolio.py` elige cuánto invertir en cada uno de tres bonos para tener la menor volatilidad
-posible con un rendimiento esperado dado. Es la optimización media-varianza de Markowitz.
-
-El rendimiento anual de cada bono se aproxima con R = y − D Δy: su rendimiento menos su duración
-modificada por el cambio de la tasa. De ahí salen el rendimiento esperado, y, y la covarianza
-entre dos bonos, D_i D_j s_i s_j ρ_ij.
+El riesgo de cada bono sale de la parte 1. Su rendimiento anual se aproxima con
+R = y − D Δy: su rendimiento menos su duración modificada por el cambio de la tasa. De ahí
+salen el rendimiento esperado, y, y la covarianza entre dos bonos, D_i D_j s_i s_j ρ_ij.
 
 | Función | Qué calcula |
 | --- | --- |
@@ -147,9 +145,8 @@ entre dos bonos, D_i D_j s_i s_j ρ_ij.
 | `frontera` | Los pesos de menor volatilidad para un rendimiento objetivo, con fórmula cerrada |
 | `frontera_numerica` | Lo mismo con un optimizador (SLSQP), con o sin ventas en corto |
 
-### Resultados
-
-Bonos de 2, 5 y 10 años (A, B y C) con rendimientos de 8.0 %, 8.5 % y 9.0 %.
+Resultados para tres bonos de 2, 5 y 10 años (A, B y C) con rendimientos de 8.0 %, 8.5 % y
+9.0 %:
 
 | Objetivo | Volatilidad con ventas en corto | Volatilidad sin ventas en corto | Pesos sin ventas en corto (A, B, C) |
 | --- | --- | --- | --- |
@@ -159,26 +156,37 @@ Bonos de 2, 5 y 10 años (A, B y C) con rendimientos de 8.0 %, 8.5 % y 9.0 %.
 | 8.75 % | 5.19 % | 5.22 % | 0, 0.5, 0.5 |
 | 9.00 % | 6.43 % | 6.66 % | 0, 0, 1 |
 
-### Validación del optimizador
+**Validación.** Con ventas en corto, el optimizador reproduce la fórmula cerrada: la
+diferencia máxima en los pesos es 4.9e-07. Con su tolerancia por defecto, el optimizador
+reportaba éxito con un error de 0.56 en un peso; se corrigió con `tol=1e-12`.
 
-Con ventas en corto, el optimizador reproduce la fórmula cerrada: la diferencia máxima en los
-pesos es 4.9e-07. Con su tolerancia por defecto, el optimizador reportaba éxito con un error de
-0.56 en un peso; se corrigió con `tol=1e-12`.
+## Supuestos y límites
 
-### Supuestos del ejemplo
+- **Parte 1.** El bono se valúa en una fecha de pago de cupón, así que no se calculan
+  intereses devengados.
+- **Parte 2.** Los parámetros del modelo son de ejemplo; no están calibrados con datos de
+  mercado. El modelo de Vasicek admite tasas negativas.
+- **Parte 3.** En C++ está solo la función `precio`.
+- **Parte 4.** La volatilidad de las tasas (1 punto porcentual al año) y sus correlaciones
+  (0.9, 0.9 y 0.7) son datos de ejemplo, no estimaciones del mercado. El modelo usa solo la
+  duración, sin convexidad.
 
-La volatilidad de las tasas (1 punto porcentual al año) y sus correlaciones (0.9, 0.9 y 0.7) son
-datos de ejemplo, no estimaciones del mercado. El modelo usa solo la duración, sin convexidad.
+## Referencias
 
-### Para reproducir estos resultados
-
-    python ejemplo_portafolio.py
-    python pruebas_portafolio.py
-
-## Referencia
+Parte 1
 
 - Hull, J. *Options, Futures, and Other Derivatives*, capítulo 4, "Interest Rates".
-- Vasicek, O. (1977). An equilibrium characterization of the term structure. Journal of Financial Economics, 5(2), 177–188.
-- Brigo, D. y Mercurio, F. Interest Rate Models: Theory and Practice. Springer. Sección 3.2.1.
-- Markowitz, H. (1952). Portfolio Selection. The Journal of Finance, 7(1), 77–91.
-- Merton, R. C. (1972). An Analytic Derivation of the Efficient Portfolio Frontier. Journal of Financial and Quantitative Analysis, 7(4), 1851–1872.
+
+Parte 2
+
+- Vasicek, O. (1977). An equilibrium characterization of the term structure. *Journal of Financial Economics*, 5(2), 177–188.
+- Brigo, D. y Mercurio, F. *Interest Rate Models: Theory and Practice*. Springer. Sección 3.2.1.
+
+Parte 3
+
+- Goldberg, D. (1991). What Every Computer Scientist Should Know About Floating-Point Arithmetic. *ACM Computing Surveys*, 23(1), 5–48.
+
+Parte 4
+
+- Markowitz, H. (1952). Portfolio Selection. *The Journal of Finance*, 7(1), 77–91.
+- Merton, R. C. (1972). An Analytic Derivation of the Efficient Portfolio Frontier. *Journal of Financial and Quantitative Analysis*, 7(4), 1851–1872.
