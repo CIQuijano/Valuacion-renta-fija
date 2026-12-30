@@ -130,8 +130,55 @@ Hace falta el compilador g++. En Windows se instala con MSYS2.
 La primera orden compila el programa. La segunda imprime los resultados de la tabla y termina
 con "C++ y Python coinciden."
 
+## Optimización de un portafolio de bonos
+
+`portafolio.py` elige cuánto invertir en cada uno de tres bonos para tener la menor volatilidad
+posible con un rendimiento esperado dado. Es la optimización media-varianza de Markowitz.
+
+El rendimiento anual de cada bono se aproxima con R = y − D Δy: su rendimiento menos su duración
+modificada por el cambio de la tasa. De ahí salen el rendimiento esperado, y, y la covarianza
+entre dos bonos, D_i D_j s_i s_j ρ_ij.
+
+| Función | Qué calcula |
+| --- | --- |
+| `covarianza_bonos` | La matriz de covarianza de los rendimientos, a partir de las duraciones |
+| `rendimiento_y_riesgo` | Rendimiento esperado y volatilidad de un portafolio |
+| `minima_varianza` | Los pesos de menor volatilidad, con fórmula cerrada |
+| `frontera` | Los pesos de menor volatilidad para un rendimiento objetivo, con fórmula cerrada |
+| `frontera_numerica` | Lo mismo con un optimizador (SLSQP), con o sin ventas en corto |
+
+### Resultados
+
+Bonos de 2, 5 y 10 años (A, B y C) con rendimientos de 8.0 %, 8.5 % y 9.0 %.
+
+| Objetivo | Volatilidad con ventas en corto | Volatilidad sin ventas en corto | Pesos sin ventas en corto (A, B, C) |
+| --- | --- | --- | --- |
+| 8.00 % | 1.73 % | 1.81 % | 1, 0, 0 |
+| 8.25 % | 2.79 % | 2.79 % | 0.747, 0.005, 0.247 |
+| 8.50 % | 3.97 % | 3.97 % | 0.276, 0.448, 0.276 |
+| 8.75 % | 5.19 % | 5.22 % | 0, 0.5, 0.5 |
+| 9.00 % | 6.43 % | 6.66 % | 0, 0, 1 |
+
+### Validación del optimizador
+
+Con ventas en corto, el optimizador reproduce la fórmula cerrada: la diferencia máxima en los
+pesos es 4.9e-07. Con su tolerancia por defecto, el optimizador reportaba éxito con un error de
+0.56 en un peso; se corrigió con `tol=1e-12`.
+
+### Supuestos del ejemplo
+
+La volatilidad de las tasas (1 punto porcentual al año) y sus correlaciones (0.9, 0.9 y 0.7) son
+datos de ejemplo, no estimaciones del mercado. El modelo usa solo la duración, sin convexidad.
+
+### Para reproducir estos resultados
+
+    python ejemplo_portafolio.py
+    python pruebas_portafolio.py
+
 ## Referencia
 
 - Hull, J. *Options, Futures, and Other Derivatives*, capítulo 4, "Interest Rates".
 - Vasicek, O. (1977). An equilibrium characterization of the term structure. Journal of Financial Economics, 5(2), 177–188.
 - Brigo, D. y Mercurio, F. Interest Rate Models: Theory and Practice. Springer. Sección 3.2.1.
+- Markowitz, H. (1952). Portfolio Selection. The Journal of Finance, 7(1), 77–91.
+- Merton, R. C. (1972). An Analytic Derivation of the Efficient Portfolio Frontier. Journal of Financial and Quantitative Analysis, 7(4), 1851–1872.
